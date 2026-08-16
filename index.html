@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新井式迴轉抽選器</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(145deg, #0b0e1a 0%, #1a1f2f 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+            padding: 20px;
+        }
+        .container {
+            background: rgba(22, 28, 46, 0.75);
+            backdrop-filter: blur(4px);
+            border-radius: 56px;
+            padding: 30px 40px 45px;
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.6), inset 0 1px 2px rgba(255, 255, 255, 0.08);
+            max-width: 800px;
+            width: 100%;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        h1 {
+            font-weight: 400;
+            font-size: 1.9rem;
+            letter-spacing: 4px;
+            color: #d0d9f0;
+            text-shadow: 0 2px 0 #0a0c14;
+            margin-top: 0;
+            margin-bottom: 16px;
+        }
+        .stage {
+            background: #0f131f;
+            border-radius: 120px;
+            padding: 28px 20px 20px;
+            margin-bottom: 28px;
+            box-shadow: inset 0 8px 12px rgba(0, 0, 0, 0.6), 0 2px 0 rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid #2f3a55;
+        }
+        .roulette {
+            position: relative;
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            aspect-ratio: 1/1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #141a2b;
+            box-shadow: 0 0 0 4px #252f47, 0 0 0 8px #0b0e17, 0 12px 28px #000000aa;
+            transition: box-shadow 0.2s;
+            cursor: pointer;
+        }
+        canvas:active {
+            box-shadow: 0 0 0 4px #3b4a6b, 0 0 0 8px #0b0e17, 0 8px 20px #000000dd;
+        }
+        .result-area {
+            margin-top: 28px;
+            min-height: 130px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .pick-label {
+            font-size: 1.2rem;
+            font-weight: 300;
+            color: #8695b9;
+            letter-spacing: 2px;
+        }
+        .color-badge {
+            display: inline-block;
+            padding: 6px 24px;
+            border-radius: 80px;
+            font-weight: 600;
+            font-size: 1.8rem;
+            background: #1f2940;
+            color: #dbe2f5;
+            box-shadow: inset 0 2px 6px #0a0d16, 0 4px 10px #00000055;
+            margin: 12px 0 10px;
+            border: 1px solid #3b486a;
+        }
+        .prize-img {
+            margin-top: 8px;
+            max-width: 160px;
+            max-height: 160px;
+            border-radius: 24px;
+            background: #0b0f1a;
+            padding: 8px;
+            box-shadow: 0 6px 14px #00000066, inset 0 1px 1px #ffffff22;
+            border: 1px solid #31405e;
+            object-fit: contain;
+        }
+        .btn {
+            background: #28324f;
+            border: none;
+            border-bottom: 4px solid #0d111e;
+            color: #eef3ff;
+            font-size: 1.6rem;
+            font-weight: 600;
+            padding: 14px 42px;
+            border-radius: 80px;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: all 0.08s linear;
+            box-shadow: 0 6px 0 #0b0f19, 0 10px 20px #00000066;
+            margin-top: 6px;
+        }
+        .btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #0b0f19, 0 8px 16px #00000077;
+            border-bottom-width: 2px;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #0b0f19;
+            pointer-events: none;
+            filter: grayscale(0.5);
+        }
+        .footer-stat {
+            margin-top: 18px;
+            font-size: 0.85rem;
+            color: #5b6b8c;
+            letter-spacing: 1px;
+        }
+        @media (max-width: 500px) {
+            .container { padding: 20px; }
+            h1 { font-size: 1.5rem; }
+            .color-badge { font-size: 1.3rem; padding: 4px 16px; }
+            .btn { font-size: 1.3rem; padding: 12px 28px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>✦ 新井式迴轉 ✦</h1>
+    <div class="stage">
+        <div class="roulette">
+            <canvas id="wheelCanvas" width="600" height="600"></canvas>
+        </div>
+    </div>
+    <div class="result-area" id="resultArea">
+        <div class="pick-label">⬇ 點擊按鈕或轉盤 ⬇</div>
+        <div class="color-badge" id="colorDisplay">⚪ 等待</div>
+        <img id="prizeImage" class="prize-img" src="" alt="獎品圖片" style="display: none;">
+    </div>
+    <button class="btn" id="spinBtn">🎯 抽選！</button>
+    <div class="footer-stat">共 95 顆 · 每顆機率均等</div>
+</div>
+<script>
+    (function() {
+        // ----- 珠子資料 (依照設定 95顆) -----
+        const BALLS = [];
+
+        // 輔助: 加入多顆相同顏色的珠子 (可指定不同圖片)
+        function addBalls(color, label, count, imageUrl) {
+            for (let i = 0; i < count; i++) {
+                BALLS.push({ color, label, image: imageUrl });
+            }
+        }
+
+        // 1. 紅色 1顆
+        addBalls('#e74c3c', '紅', 1, 'https://cdn.discordapp.com/attachments/1399438084977725562/1538593826174668862/gkyu6v1g64u0zcup0j850bx1mejtq3a.png');
+
+        // 2. 金色 3顆 (第1顆用怒火, 第2,3顆用同一張)
+        addBalls('#f1c40f', '金', 1, 'https://cdn.discordapp.com/attachments/1399438084977725562/1538594216437874879/170px-E89CA1E5838FE5B888E7A880E4B896E59381E8B4A8E697B6E8A385_E68092E781AB.png');
+        addBalls('#f1c40f', '金', 2, 'https://cdn.discordapp.com/attachments/1399438084977725562/1538594511167553567/fi4hxhe2nujqe0afz9fn24mqlihtejz.png');
+
+        // 3. 紫色 11顆
+        addBalls('#9b59b6', '紫', 5, 'https://cdn.discordapp.com/attachments/1399438084977725562/1538594773680652318/170px-E89CA1E5838FE5B888E5A587E78F8DE59381E8B4A8E697B6E8A385_E6B78BE6B5B4.png');
+        addBalls('#9b59b6', '紫', 5, 'https://patchwiki.biligame.com/images/dwrg/thumb/0/07/44wmubnz4w9fddxrvwwoa37477xi4pk.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E5%A5%87%E7%8F%8D%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E7%B2%89%E7%84%B0%E8%88%9E%E6%9B%B2.png');
+        addBalls('#9b59b6', '紫', 1, 'https://patchwiki.biligame.com/images/dwrg/thumb/d/d0/24fp5aryqp2a5okgxp8u5ku7j23okwt.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E5%A5%87%E7%8F%8D%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E6%94%B6%E8%97%8F%E5%93%81.png');
+
+        // 4. 白色 40顆
+        addBalls('#ecf0f1', '白', 10, 'https://patchwiki.biligame.com/images/dwrg/thumb/a/a9/pidm9ss94cy9ez2xv2suq16lpzkq0gs.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E7%BD%95%E8%A7%81%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E5%88%9D%E5%A7%8B%E6%97%B6%E8%A3%85.png');
+        addBalls('#ecf0f1', '白', 10, 'https://patchwiki.biligame.com/images/dwrg/thumb/f/f7/pa5oe7vb3mezyuhes570d8o0isl8h7t.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E7%BD%95%E8%A7%81%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E6%97%A7%E8%A3%85.png');
+        addBalls('#ecf0f1', '白', 10, 'https://patchwiki.biligame.com/images/dwrg/b/b5/pb49higxdfz88lfu5xoafyymr0xqa6u.png');
+        addBalls('#ecf0f1', '白', 10, 'https://patchwiki.biligame.com/images/dwrg/d/dd/0yt4m1i8ctlwfbh37nt9snoqqjnsnx9.png');
+
+        // 5. 藍色 40顆 (八組各5顆)
+        addBalls('#3498db', '藍', 5, 'https://patchwiki.biligame.com/images/dwrg/thumb/b/b4/scvwp332o3gcxvw2v6ohdbv40melr0h.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E7%8B%AC%E7%89%B9%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E5%BC%82%E4%BD%93%E5%90%8C%E7%94%9F.png');
+        addBalls('#3498db', '藍', 5, 'https://patchwiki.biligame.com/images/dwrg/thumb/2/21/k7mkiwsbx07qzjf79wzywp0ws0cmfd3.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E7%8B%AC%E7%89%B9%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E5%B0%96%E5%88%BB%E7%9A%84%E8%AF%84%E8%AE%BA%E5%AE%B6.png');
+        addBalls('#3498db', '藍', 5, 'https://patchwiki.biligame.com/images/dwrg/thumb/e/e1/k0u6gso9x94w6tsp4vlibwj0kltws5l.png/170px-%E5%88%B6%E8%A3%81%E8%80%85%E7%8B%AC%E7%89%B9%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E8%9C%A1%E5%83%8F%E5%B8%88.png');
+        addBalls('#3498db', '藍', 5, 'https://patchwiki.biligame.com/images/dwrg/thumb/f/fe/l40ttg0lgahle6aapwkfi7uhoqp28qm.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E7%8B%AC%E7%89%B9%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E4%BF%AE%E5%A4%8D%E5%AD%A6%E5%AE%B6.png');
+        addBalls('#3498db', '藍', 5, 'https://patchwiki.biligame.com/images/dwrg/thumb/4/44/b9oqxu1dczmypc81cmi4s3qm4569qnn.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E7%8B%AC%E7%89%B9%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E2%80%9C%E9%98%B2%E8%85%90%E2%80%9D.png');
+        addBalls('#3498db', '藍', 5, 'https://patchwiki.biligame.com/images/dwrg/2/29/lznrwvqzsgnpuqfu2r85aesxugbr5q0.png');
+        addBalls('#3498db', '藍', 5, 'https://patchwiki.biligame.com/images/dwrg/thumb/f/f3/j2ksuv76e4lahwbfihoz34922eya4uf.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E7%8B%AC%E7%89%B9%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E7%88%B1%E4%B8%8D%E6%9C%BD.png');
+        addBalls('#3498db', '藍', 5, 'https://patchwiki.biligame.com/images/dwrg/thumb/5/5d/phze05rc5g0kca1covp3ofw1lnvfmzv.png/170px-%E8%9C%A1%E5%83%8F%E5%B8%88%E7%8B%AC%E7%89%B9%E5%93%81%E8%B4%A8%E6%97%B6%E8%A3%85_%E8%9C%A1%E5%83%8F%E9%A6%86%E4%B8%BB.png');
+
+        // 總數檢查 (除錯用)
+        console.log('總珠子數:', BALLS.length); // 應為 95
+
+        // ----- DOM refs -----
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const colorDisplay = document.getElementById('colorDisplay');
+        const prizeImage = document.getElementById('prizeImage');
+
+        // ----- 繪圖狀態 -----
+        let currentAngle = 0;        // 目前旋轉角度 (弧度)
+        let isSpinning = false;
+        let animationFrame = null;
+
+        // ----- 繪製輪盤 (新井式風格) -----
+        function drawWheel(angle) {
+            const w = canvas.width;
+            const h = canvas.height;
+            const centerX = w / 2;
+            const centerY = h / 2;
+            const radius = Math.min(w, h) * 0.42;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 繪製所有珠子 (小圓點)
+            const count = BALLS.length;
+            if (count === 0) return;
+
+            // 間隔角度 (弧度)
+            const step = (Math.PI * 2) / count;
+            // 每顆珠子半徑 (依數量調整)
+            const dotRadius = Math.min(radius * 0.13, 28);
+            // 軌道半徑 (珠子排列的圓半徑)
+            const orbitRadius = radius * 0.74;
+
+            for (let i = 0; i < count; i++) {
+                const ball = BALLS[i];
+                // 計算角度 (加上旋轉偏移)
+                const theta = angle + i * step;
+                const x = centerX + orbitRadius * Math.cos(theta);
+                const y = centerY + orbitRadius * Math.sin(theta);
+
+                // 珠子本體 (漸層光澤)
+                const grad = ctx.createRadialGradient(
+                    x - dotRadius * 0.25, y - dotRadius * 0.25, dotRadius * 0.1,
+                    x, y, dotRadius
+                );
+                const baseColor = ball.color || '#888';
+                grad.addColorStop(0, lightenColor(baseColor, 60));
+                grad.addColorStop(0.7, baseColor);
+                grad.addColorStop(1, darkenColor(baseColor, 40));
+
+                ctx.beginPath();
+                ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
+                ctx.fillStyle = grad;
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                // 邊框
+                ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                // 高光
+                ctx.beginPath();
+                ctx.arc(x - dotRadius * 0.2, y - dotRadius * 0.25, dotRadius * 0.15, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255,255,255,0.25)';
+                ctx.fill();
+            }
+
+            // 中心裝飾 (新井式風格)
+            const centerGrad = ctx.createRadialGradient(centerX-6, centerY-8, 4, centerX, centerY, radius*0.18);
+            centerGrad.addColorStop(0, '#d4dcec');
+            centerGrad.addColorStop(0.7, '#3a476a');
+            centerGrad.addColorStop(1, '#141c2e');
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius * 0.16, 0, Math.PI * 2);
+            ctx.fillStyle = centerGrad;
+            ctx.shadowColor = '#00000066';
+            ctx.shadowBlur = 18;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = '#5a6b92';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // 中心小圓點
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#bcc8e6';
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = '#88aaff66';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        // 輔助: 變亮/變暗 (簡易)
+        function lightenColor(hex, amt) {
+            let c = hexToRgb(hex);
+            return `rgb(${Math.min(255, c.r + amt)}, ${Math.min(255, c.g + amt)}, ${Math.min(255, c.b + amt)})`;
+        }
+        function darkenColor(hex, amt) {
+            let c = hexToRgb(hex);
+            return `rgb(${Math.max(0, c.r - amt)}, ${Math.max(0, c.g - amt)}, ${Math.max(0, c.b - amt)})`;
+        }
+        function hexToRgb(hex) {
+            let result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            } : { r: 200, g: 200, b: 200 };
+        }
+
+        // ----- 抽選邏輯 -----
+        function pickRandomBall() {
+            if (BALLS.length === 0) return null;
+            const idx = Math.floor(Math.random() * BALLS.length);
+            return BALLS[idx];
+        }
+
+        // ----- 顯示結果 -----
+        function displayResult(ball) {
+            if (!ball) {
+                colorDisplay.textContent = '⚪ 無資料';
+                prizeImage.style.display = 'none';
+                return;
+            }
+            // 顯示顏色名稱 (使用標籤)
+            colorDisplay.textContent = `● ${ball.label}`;
+            colorDisplay.style.color = ball.color;
+            colorDisplay.style.textShadow = `0 0 12px ${ball.color}66, 0 2px 0 #0a0c14`;
+
+            // 顯示圖片
+            if (ball.image && ball.image.trim() !== '') {
+                prizeImage.src = ball.image;
+                prizeImage.style.display = 'inline-block';
+                prizeImage.alt = `${ball.label} 獎品`;
+            } else {
+                prizeImage.style.display = 'none';
+            }
+        }
+
+        // ----- 旋轉動畫 (模擬迴轉) -----
+        let spinStartTime = 0;
+        const SPIN_DURATION = 1800; // 毫秒
+        let startAngle = 0;
+        let targetAngle = 0;
+        let selectedBall = null;
+
+        function spinWheel() {
+            if (isSpinning) return;
+            if (BALLS.length === 0) return;
+
+            // 隨機選一顆珠子
+            selectedBall = pickRandomBall();
+            if (!selectedBall) return;
+
+            // 計算要轉到的角度 (讓選中的珠子停在正上方)
+            const count = BALLS.length;
+            const step = (Math.PI * 2) / count;
+            // 找出該珠子在陣列中的索引 (為了讓特定珠子停在12點方向)
+            let targetIdx = BALLS.indexOf(selectedBall);
+            if (targetIdx === -1) targetIdx = 0;
+            // 讓該珠子置中於上方 (角度 = -PI/2)
+            // 珠子角度 = angle + targetIdx * step, 要等於 -PI/2 + n*2PI
+            // 所以 angle = -PI/2 - targetIdx * step + n*2PI
+            // 再加上好幾圈讓旋轉有感覺
+            const extraSpins = 4 + Math.floor(Math.random() * 3); // 4~6 圈
+            const baseAngle = -Math.PI/2 - targetIdx * step;
+            // 確保目標角度比目前角度大 (持續往前轉)
+            let rawTarget = baseAngle + extraSpins * 2 * Math.PI;
+            // 調整使 rawTarget > currentAngle + 2PI (避免倒退)
+            while (rawTarget < currentAngle + 2 * Math.PI) {
+                rawTarget += 2 * Math.PI;
+            }
+            targetAngle = rawTarget;
+
+            // 開始動畫
+            isSpinning = true;
+            spinBtn.disabled = true;
+            startAngle = currentAngle;
+            spinStartTime = performance.now();
+
+            // 清除之前的結果顯示
+            colorDisplay.textContent = '🌀 旋轉中...';
+            colorDisplay.style.color = '#b0c0e0';
+            colorDisplay.style.textShadow = '0 0 8px #3a5a9a';
+            prizeImage.style.display = 'none';
+
+            if (animationFrame) cancelAnimationFrame(animationFrame);
+            animateSpin();
+        }
+
+        function animateSpin() {
+            const now = performance.now();
+            const elapsed = now - spinStartTime;
+            const progress = Math.min(elapsed / SPIN_DURATION, 1);
+
+            // 緩動函數 (ease-out cubic)
+            const easeOut = 1 - Math.pow(1 - progress, 3);
+            const current = startAngle + (targetAngle - startAngle) * easeOut;
+            currentAngle = current;
+
+            drawWheel(currentAngle);
+
+            if (progress < 1) {
+                animationFrame = requestAnimationFrame(animateSpin);
+            } else {
+                // 完成
+                currentAngle = targetAngle;
+                drawWheel(currentAngle);
+                isSpinning = false;
+                spinBtn.disabled = false;
+                if (selectedBall) {
+                    displayResult(selectedBall);
+                }
+                animationFrame = null;
+            }
+        }
+
+        // ----- 初始化 -----
+        function init() {
+            drawWheel(0);
+            // 預設顯示提示
+            colorDisplay.textContent = '⚪ 點擊抽選';
+            colorDisplay.style.color = '#a0b0d0';
+            colorDisplay.style.textShadow = 'none';
+            prizeImage.style.display = 'none';
+        }
+
+        // ----- 事件綁定 -----
+        spinBtn.addEventListener('click', spinWheel);
+        canvas.addEventListener('click', spinWheel);
+
+        // 啟動
+        init();
+
+        // 如果圖片載入失敗，不影響抽選
+        prizeImage.onerror = function() {
+            this.style.display = 'none';
+        };
+    })();
+</script>
+</body>
+</html>
